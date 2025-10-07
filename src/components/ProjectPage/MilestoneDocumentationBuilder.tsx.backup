@@ -1,0 +1,282 @@
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Loader, CheckCircle, Clock, Sparkles } from 'lucide-react';
+import DocumentationPanel from './DocumentationPanel';
+import AIInteractionPanel from './AIInteractionPanel';
+import { DocumentationSection, generateInitialDocumentation, processAIRequest } from '../../utils/mockAIService';
+
+interface Milestone {
+  id: string;
+  title: string;
+  description: string;
+  deliverables: string[];
+}
+
+interface MilestoneDocumentationBuilderProps {
+  milestone: Milestone;
+  projectId: string;
+  onBack: () => void;
+  onSave?: (documentation: DocumentationSection[]) => void;
+}
+
+interface AIMessage {
+  id: string;
+  type: 'user' | 'ai' | 'system';
+  content: string;
+  timestamp: string;
+}
+
+const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps> = ({
+  milestone,
+  projectId,
+  onBack,
+  onSave
+}) => {
+  const [documentation, setDocumentation] = useState<DocumentationSection[]>([]);
+  const [messages, setMessages] = useState<AIMessage[]>([]);
+  const [isGenerating, setIsGenerating] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [generationStage, setGenerationStage] = useState('');
+  const [generationProgress, setGenerationProgress] = useState(0);
+
+  useEffect(() => {
+    initializeDocumentation();
+  }, []);
+
+  const initializeDocumentation = async () => {
+    try {
+      const initialDocs = await generateInitialDocumentation(
+        milestone.title,
+        milestone.description,
+        milestone.deliverables,
+        (stage, progress) => {
+          setGenerationStage(stage);
+          setGenerationProgress(progress);
+        }
+      );
+
+      setDocumentation(initialDocs);
+      setIsGenerating(false);
+
+      const systemMessage: AIMessage = {
+        id: Date.now().toString(),
+        type: 'system',
+        content: '✅ Documentación inicial generada exitosamente',
+        timestamp: new Date().toISOString()
+      };
+
+      const aiGreeting: AIMessage = {
+        id: (Date.now() + 1).toString(),
+        type: 'ai',
+        content: `¡Hola! He generado la documentación inicial para "${milestone.title}". Incluye PRD, historias de usuario, especificaciones técnicas, criterios de aceptación y más. ¿Hay algo que te gustaría que modifique o detalle más?`,
+        timestamp: new Date().toISOString()
+      };
+
+      setMessages([systemMessage, aiGreeting]);
+
+      if (onSave) {
+        onSave(initialDocs);
+      }
+    } catch (error) {
+      console.error('Error generating documentation:', error);
+      setIsGenerating(false);
+    }
+  };
+
+  const handleSendMessage = async (messageContent: string) => {
+    const userMessage: AIMessage = {
+      id: Date.now().toString(),
+      type: 'user',
+      content: messageContent,
+      timestamp: new Date().toISOString()
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setIsProcessing(true);
+
+    try {
+      const { updatedDocumentation, aiResponse } = await processAIRequest(
+        messageContent,
+        documentation
+      );
+
+      setDocumentation(updatedDocumentation);
+
+      const aiMessage: AIMessage = {
+        id: (Date.now() + 1).toString(),
+        type: 'ai',
+        content: aiResponse,
+        timestamp: new Date().toISOString()
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
+
+      if (onSave) {
+        onSave(updatedDocumentation);
+      }
+    } catch (error) {
+      console.error('Error processing AI request:', error);
+      const errorMessage: AIMessage = {
+        id: (Date.now() + 1).toString(),
+        type: 'ai',
+        content: 'Lo siento, hubo un error al procesar tu solicitud. Por favor intenta de nuevo.',
+        timestamp: new Date().toISOString()
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleExportSection = (sectionId: string, format: 'pdf' | 'markdown' | 'json') => {
+    const section = documentation.find(doc => doc.id === sectionId);
+    if (!section) return;
+
+    if (format === 'markdown') {
+      const blob = new Blob([section.content], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${section.type}_${milestone.id}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } else if (format === 'json') {
+      const blob = new Blob([JSON.stringify(section, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${section.type}_${milestone.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } else {
+      alert('PDF export coming soon! For now, you can export as Markdown.');
+    }
+  };
+
+  if (isGenerating) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-lg p-8">
+          <div className="text-center">
+            <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Sparkles className="h-8 w-8 text-white animate-pulse" />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              Ziely está trabajando...
+            </h2>
+            <p className="text-gray-600 mb-6">{generationStage}</p>
+
+            <div className="w-full bg-gray-200 rounded-full h-3 mb-2 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500 ease-out rounded-full"
+                style={{ width: `${generationProgress}%` }}
+              ></div>
+            </div>
+            <p className="text-sm text-gray-500">{generationProgress}% completado</p>
+
+            <div className="mt-8 space-y-2 text-left">
+              <div className="flex items-center space-x-3 text-sm">
+                <CheckCircle className="h-5 w-5 text-emerald-500" />
+                <span className="text-gray-700">Analizando requisitos del hito</span>
+              </div>
+              <div className="flex items-center space-x-3 text-sm">
+                {generationProgress >= 30 ? (
+                  <CheckCircle className="h-5 w-5 text-emerald-500" />
+                ) : (
+                  <Clock className="h-5 w-5 text-gray-400" />
+                )}
+                <span className={generationProgress >= 30 ? 'text-gray-700' : 'text-gray-400'}>
+                  Generando documentación técnica
+                </span>
+              </div>
+              <div className="flex items-center space-x-3 text-sm">
+                {generationProgress >= 70 ? (
+                  <CheckCircle className="h-5 w-5 text-emerald-500" />
+                ) : (
+                  <Clock className="h-5 w-5 text-gray-400" />
+                )}
+                <span className={generationProgress >= 70 ? 'text-gray-700' : 'text-gray-400'}>
+                  Creando historias de usuario
+                </span>
+              </div>
+              <div className="flex items-center space-x-3 text-sm">
+                {generationProgress >= 90 ? (
+                  <CheckCircle className="h-5 w-5 text-emerald-500" />
+                ) : (
+                  <Clock className="h-5 w-5 text-gray-400" />
+                )}
+                <span className={generationProgress >= 90 ? 'text-gray-700' : 'text-gray-400'}>
+                  Finalizando detalles
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <div className="bg-white border-b border-gray-200 shadow-sm">
+        <div className="max-w-full mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <button
+                onClick={onBack}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <ArrowLeft className="h-5 w-5 text-gray-600" />
+              </button>
+              <div>
+                <div className="flex items-center space-x-2">
+                  <h1 className="text-xl font-bold text-gray-900">{milestone.title}</h1>
+                  <span className="px-2 py-1 bg-emerald-100 text-emerald-700 text-xs font-medium rounded">
+                    Documentación con IA
+                  </span>
+                </div>
+                <p className="text-sm text-gray-600">Proyecto #{projectId.toUpperCase()}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center space-x-3">
+              <div className="flex items-center space-x-2 px-3 py-2 bg-emerald-50 rounded-lg">
+                <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                <span className="text-sm font-medium text-emerald-700">Ziely AI Activo</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 flex overflow-hidden">
+        <div className="w-[70%] border-r border-gray-200 overflow-y-auto">
+          <DocumentationPanel
+            documentation={documentation}
+            onExportSection={handleExportSection}
+            onRefineSection={handleOpenRefineModal}
+            onContentChange={(sectionId, newContent) => {
+              const updatedDocs = documentation.map(doc =>
+                doc.id === sectionId ? { ...doc, content: newContent } : doc
+              );
+              setDocumentation(updatedDocs);
+              if (onSave) {
+                onSave(updatedDocs);
+              }
+            }}
+          />
+        </div>
+
+        <div className="w-[30%] flex flex-col" style={{ height: 'calc(100vh - 140px)' }}>
+          <AIInteractionPanel
+            messages={messages}
+            onSendMessage={handleSendMessage}
+            isProcessing={isProcessing}
+            tokenTransactions={tokenTransactions}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default MilestoneDocumentationBuilder;

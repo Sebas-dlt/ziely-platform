@@ -1,0 +1,62 @@
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import Layout from './components/Layout/Layout';
+import Hero from './components/Hero/Hero';
+import Features from './components/Features/Features';
+import Developers from './components/Developers/Developers';
+import DeveloperProfilePage from './components/Developers/DeveloperProfilePage';
+import DeveloperDocsPage from './components/Developers/DeveloperDocsPage';
+import BountyBoard from './components/Developers/BountyBoard';
+import Clients from './components/Clients/Clients';
+import Community from './components/Community/Community';
+import Testimonials from './components/Testimonials/Testimonials';
+import CTA from './components/CTA/CTA';
+import ProjectPage from './components/ProjectPage/ProjectPage';
+import PhilanthropySection from './components/Philanthropy/PhilanthropySection';
+import ZielyForGoodPage from './components/Philanthropy/ZielyForGoodPage';
+import PrivacyPolicy from './components/Legal/PrivacyPolicy';
+import TermsOfService from './components/Legal/TermsOfService';
+import GDPRCompliance from './components/Legal/GDPRCompliance';
+import Login from './components/Auth/Login';
+import About from './components/Pages/About';
+import HelpCenter from './components/Pages/HelpCenter';
+import Contact from './components/Pages/Contact';
+
+function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/" element={
+          <Layout>
+            <Hero />
+            <Features />
+            <Developers />
+            <Clients />
+            <Community />
+            <PhilanthropySection />
+            <Testimonials />
+            <CTA />
+          </Layout>
+        } />
+        <Route path="/project/:projectId" element={
+          <ProjectPage projectId={window.location.pathname.split('/')[2]} />
+        } />
+        <Route path="/developer/profile/:developerId" element={
+          <DeveloperProfilePage developerId={window.location.pathname.split('/')[3]} />
+        } />
+        <Route path="/developer/docs" element={<DeveloperDocsPage />} />
+        <Route path="/developer/bounties" element={<BountyBoard />} />
+        <Route path="/ziely-for-good" element={<ZielyForGoodPage />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<TermsOfService />} />
+        <Route path="/gdpr" element={<GDPRCompliance />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/help" element={<HelpCenter />} />
+        <Route path="/contact" element={<Contact />} />
+      </Routes>
+    </Router>
+  );
+}
+
+export default App;
