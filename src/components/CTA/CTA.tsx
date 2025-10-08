@@ -44,7 +44,7 @@ const CTA: React.FC = () => {
                 size="lg" 
                 icon={ArrowRight}
                 iconPosition="right"
-                className="bg-white text-emerald-600 hover:bg-gray-50"
+                className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700"
                 onClick={() => setIsProjectFlowOpen(true)}
               >
                 Start Your Project
