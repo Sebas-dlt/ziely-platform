@@ -3,6 +3,8 @@ import { ArrowLeft, CheckCircle, Clock, Sparkles, RefreshCw, Zap, AlertCircle, C
 import DocumentationPanel from './DocumentationPanel';
 import AIInteractionPanel from './AIInteractionPanel';
 import { DocumentationSection, generateInitialDocumentation, processAIRequest } from '../../utils/mockAIService';
+import { useAnalyticsContext } from '../../contexts/AnalyticsContext';
+import { performanceMonitor } from '../../utils/performanceMonitoring';
 
 interface Milestone {
   id: string;
@@ -43,6 +45,9 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
   availableTokens = 50,
   onTokensUpdate
 }) => {
+  const { analytics } = useAnalyticsContext();
+  const [sessionStartTime] = useState(Date.now());
+  const [aiInteractionCount, setAiInteractionCount] = useState(0);
   const [documentation, setDocumentation] = useState<DocumentationSection[]>([]);
   const [messages, setMessages] = useState<AIMessage[]>([]);
   const [isGenerating, setIsGenerating] = useState(true);
@@ -63,6 +68,14 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
   const [refineInput, setRefineInput] = useState('');
 
   useEffect(() => {
+    // Track page view when component mounts
+    analytics.trackPageView('milestone_documentation_builder', {
+      milestoneId: milestone.id,
+      milestoneTitle: milestone.title,
+      projectId,
+      availableTokens
+    });
+
     initializeDocumentation();
   }, []);
 
@@ -87,6 +100,14 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
 
     setTokenTransactions(prev => [transaction, ...prev]);
 
+    // Track token consumption
+    performanceMonitor.trackTokenConsumption(
+      action,
+      amount,
+      newBalance,
+      amount * 0.002 // estimado de costo por token
+    );
+
     if (onTokensUpdate) {
       onTokensUpdate(newBalance);
     }
@@ -96,13 +117,30 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
 
   const initializeDocumentation = async () => {
     try {
-      const initialDocs = await generateInitialDocumentation(
-        milestone.title,
-        milestone.description,
-        milestone.deliverables,
-        (stage, progress) => {
-          setGenerationStage(stage);
-          setGenerationProgress(progress);
+      analytics.trackEvent({
+        name: 'documentation_generation_started',
+        properties: {
+          milestoneId: milestone.id,
+          milestoneTitle: milestone.title,
+          projectId,
+          deliverablesCount: milestone.deliverables.length
+        }
+      });
+
+      const initialDocs = await performanceMonitor.monitorAsyncOperation(
+        'documentation_initial_generation',
+        () => generateInitialDocumentation(
+          milestone.title,
+          milestone.description,
+          milestone.deliverables,
+          (stage, progress) => {
+            setGenerationStage(stage);
+            setGenerationProgress(progress);
+          }
+        ),
+        {
+          milestoneId: milestone.id,
+          deliverablesCount: milestone.deliverables.length
         }
       );
 
@@ -112,6 +150,16 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
       // Consume tokens for initial generation (5M tokens = 5 units)
       const tokensUsed = 5;
       consumeTokens('Generación inicial de documentación', tokensUsed);
+
+      analytics.trackEvent({
+        name: 'documentation_generation_completed',
+        properties: {
+          milestoneId: milestone.id,
+          sectionsGenerated: initialDocs.length,
+          tokensConsumed: tokensUsed,
+          success: true
+        }
+      });
 
       const systemMessage: AIMessage = {
         id: Date.now().toString(),
@@ -135,6 +183,17 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
       }
     } catch (error) {
       console.error('Error generating documentation:', error);
+      
+      analytics.trackError({
+        error: error as Error,
+        context: {
+          operation: 'documentation_initial_generation',
+          milestoneId: milestone.id,
+          projectId
+        },
+        level: 'error'
+      });
+      
       setIsGenerating(false);
     }
   };
@@ -145,6 +204,7 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
       return;
     }
 
+    const interactionStartTime = Date.now();
     const userMessage: AIMessage = {
       id: Date.now().toString(),
       type: 'user',
@@ -155,10 +215,26 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
     setMessages((prev) => [...prev, userMessage]);
     setIsProcessing(true);
 
+    analytics.trackEvent({
+      name: 'ai_interaction_started',
+      properties: {
+        milestoneId: milestone.id,
+        messageLength: messageContent.length,
+        interactionNumber: aiInteractionCount + 1,
+        sessionDuration: Date.now() - sessionStartTime,
+        tokensRemaining
+      }
+    });
+
     try {
-      const { updatedDocumentation, aiResponse } = await processAIRequest(
-        messageContent,
-        documentation
+      const { updatedDocumentation, aiResponse } = await performanceMonitor.monitorAsyncOperation(
+        'milestone_ai_interaction',
+        () => processAIRequest(messageContent, documentation),
+        {
+          milestoneId: milestone.id,
+          messageLength: messageContent.length,
+          currentDocLength: documentation.length
+        }
       );
 
       setDocumentation(updatedDocumentation);
@@ -166,6 +242,22 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
       // Consume tokens for chat interaction (1-2M tokens)
       const tokensUsed = Math.floor(Math.random() * 2) + 1;
       consumeTokens('Interacción con chat de Ziely', tokensUsed);
+
+      const interactionDuration = Date.now() - interactionStartTime;
+
+      analytics.trackEvent({
+        name: 'ai_interaction_completed',
+        properties: {
+          milestoneId: milestone.id,
+          duration: interactionDuration,
+          tokensConsumed: tokensUsed,
+          responseLength: aiResponse.length,
+          interactionNumber: aiInteractionCount + 1,
+          success: true
+        }
+      });
+
+      setAiInteractionCount(prev => prev + 1);
 
       const aiMessage: AIMessage = {
         id: (Date.now() + 1).toString(),
@@ -182,6 +274,21 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
       }
     } catch (error) {
       console.error('Error processing AI request:', error);
+      
+      const interactionDuration = Date.now() - interactionStartTime;
+      
+      analytics.trackError({
+        error: error as Error,
+        context: {
+          operation: 'ai_interaction',
+          milestoneId: milestone.id,
+          duration: interactionDuration,
+          messageLength: messageContent.length,
+          interactionNumber: aiInteractionCount + 1
+        },
+        level: 'error'
+      });
+      
       const errorMessage: AIMessage = {
         id: (Date.now() + 1).toString(),
         type: 'ai',
@@ -342,6 +449,25 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
     // This would navigate to token purchase page
   };
 
+  const handleBackClick = () => {
+    const sessionDuration = Date.now() - sessionStartTime;
+    
+    analytics.trackEvent({
+      name: 'milestone_documentation_session_ended',
+      properties: {
+        milestoneId: milestone.id,
+        sessionDuration,
+        aiInteractions: aiInteractionCount,
+        tokensConsumed: availableTokens - tokensRemaining,
+        tokensRemaining,
+        documentationSectionsCount: documentation.length,
+        messagesCount: messages.length
+      }
+    });
+    
+    onBack();
+  };
+
   if (isGenerating) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -413,7 +539,7 @@ const MilestoneDocumentationBuilder: React.FC<MilestoneDocumentationBuilderProps
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
               <button
-                onClick={onBack}
+                onClick={handleBackClick}
                 className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
               >
                 <ArrowLeft className="h-5 w-5 text-gray-600" />

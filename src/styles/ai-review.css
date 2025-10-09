@@ -1,0 +1,152 @@
+/* AI Code Review Styles */
+
+.ai-review-panel {
+  @apply bg-gradient-to-br from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-xl p-6;
+}
+
+.ai-review-score {
+  transition: width 0.5s ease-in-out;
+}
+
+.ai-review-issue {
+  @apply border-l-4 pl-3 py-2 rounded-r;
+  transition: all 0.2s ease;
+}
+
+.ai-review-issue:hover {
+  @apply bg-gray-50;
+  transform: translateX(4px);
+}
+
+.severity-badge {
+  @apply px-2 py-0.5 rounded text-xs font-medium border;
+}
+
+.severity-critical {
+  @apply bg-red-100 text-red-800 border-red-300;
+}
+
+.severity-high {
+  @apply bg-orange-100 text-orange-800 border-orange-300;
+}
+
+.severity-medium {
+  @apply bg-yellow-100 text-yellow-800 border-yellow-300;
+}
+
+.severity-low {
+  @apply bg-blue-100 text-blue-800 border-blue-300;
+}
+
+.severity-info {
+  @apply bg-gray-100 text-gray-800 border-gray-300;
+}
+
+.score-excellent {
+  @apply text-emerald-600;
+}
+
+.score-good {
+  @apply text-blue-600;
+}
+
+.score-fair {
+  @apply text-yellow-600;
+}
+
+.score-poor {
+  @apply text-red-600;
+}
+
+.ai-review-loading {
+  @apply inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-purple-600;
+}
+
+/* Smooth animations for review panel */
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ai-review-panel {
+  animation: slideDown 0.3s ease-out;
+}
+
+/* Score bar animation */
+@keyframes fillBar {
+  from {
+    width: 0%;
+  }
+}
+
+.ai-review-score {
+  animation: fillBar 1s ease-out;
+}
+
+/* Issue severity border colors */
+.issue-critical {
+  border-left-color: #dc2626;
+}
+
+.issue-high {
+  border-left-color: #ea580c;
+}
+
+.issue-medium {
+  border-left-color: #ca8a04;
+}
+
+.issue-low {
+  border-left-color: #3b82f6;
+}
+
+.issue-info {
+  border-left-color: #6b7280;
+}
+
+/* Pulse animation for AI thinking */
+@keyframes pulse-purple {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.ai-thinking {
+  animation: pulse-purple 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Gradient text for AI branding */
+.ai-gradient-text {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-indigo-600;
+}
+
+/* Hover effects for review items */
+.review-item-hover {
+  @apply transition-all duration-200 hover:shadow-md hover:bg-white;
+}
+
+/* Custom scrollbar for issues list */
+.ai-issues-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ai-issues-scroll::-webkit-scrollbar-track {
+  @apply bg-gray-100 rounded;
+}
+
+.ai-issues-scroll::-webkit-scrollbar-thumb {
+  @apply bg-purple-300 rounded;
+}
+
+.ai-issues-scroll::-webkit-scrollbar-thumb:hover {
+  @apply bg-purple-400;
+}

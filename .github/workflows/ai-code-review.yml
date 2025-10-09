@@ -1,0 +1,220 @@
+name: 🤖 AI Code Review with Gemini
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+      - master
+      - develop
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  ai-review:
+    runs-on: ubuntu-latest
+    name: AI Code Review
+    
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          
+      - name: 📂 Get changed files
+        id: changed-files
+        uses: tj-actions/changed-files@v41
+        with:
+          files: |
+            **/*.ts
+            **/*.tsx
+            **/*.js
+            **/*.jsx
+            **/*.py
+            **/*.java
+            **/*.go
+            **/*.rs
+            **/*.c
+            **/*.cpp
+            **/*.cs
+            **/*.php
+            **/*.rb
+            **/*.swift
+            **/*.kt
+            
+      - name: ⚙️ Setup Node.js
+        if: steps.changed-files.outputs.any_changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          
+      - name: 📦 Install dependencies
+        if: steps.changed-files.outputs.any_changed == 'true'
+        working-directory: .github/scripts
+        run: npm install
+          
+      - name: 🤖 Run AI Code Review
+        if: steps.changed-files.outputs.any_changed == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        working-directory: .github/scripts
+        run: node ai-review.js
+          
+      - name: 💬 Comment on PR
+        if: steps.changed-files.outputs.any_changed == 'true' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const reviewPath = path.join(process.cwd(), '.github', 'scripts', 'review-result.json');
+            
+            if (!fs.existsSync(reviewPath)) {
+              console.log('No review result found');
+              return;
+            }
+            
+            const reviewResult = JSON.parse(fs.readFileSync(reviewPath, 'utf8'));
+            
+            // Determinar emoji según score
+            const getScoreEmoji = (score) => {
+              if (score >= 90) return '🟢';
+              if (score >= 70) return '🟡';
+              if (score >= 50) return '🟠';
+              return '🔴';
+            };
+            
+            const scoreEmoji = getScoreEmoji(reviewResult.score);
+            
+            // Formatear issues por severidad
+            const formatIssues = (issues) => {
+              const severityOrder = ['critical', 'high', 'medium', 'low', 'info'];
+              const grouped = {};
+              
+              severityOrder.forEach(severity => {
+                grouped[severity] = issues.filter(i => i.severity === severity);
+              });
+              
+              let formatted = '';
+              
+              for (const [severity, items] of Object.entries(grouped)) {
+                if (items.length === 0) continue;
+                
+                const severityEmojis = {
+                  critical: '🔴',
+                  high: '🟠',
+                  medium: '🟡',
+                  low: '🔵',
+                  info: 'ℹ️'
+                };
+                
+                formatted += `\n#### ${severityEmojis[severity]} ${severity.toUpperCase()} (${items.length})\n\n`;
+                
+                items.forEach(issue => {
+                  formatted += `- **\`${issue.file}\`**`;
+                  if (issue.line) formatted += ` (line ${issue.line})`;
+                  formatted += `\n  - **Type:** ${issue.type}\n`;
+                  formatted += `  - **Issue:** ${issue.message}\n`;
+                  if (issue.suggestion) {
+                    formatted += `  - **💡 Suggestion:** ${issue.suggestion}\n`;
+                  }
+                  formatted += '\n';
+                });
+              }
+              
+              return formatted || '*No issues found*';
+            };
+            
+            const comment = `## 🤖 AI Code Review (Gemini 2.5 Flash)
+            
+            ${scoreEmoji} **Score:** ${reviewResult.score}/100
+            
+            ### 📊 Summary
+            ${reviewResult.summary}
+            
+            ### 🐛 Issues Found (${reviewResult.issues.length})
+            ${formatIssues(reviewResult.issues)}
+            
+            ### ✨ Strengths
+            ${reviewResult.strengths.length > 0 ? reviewResult.strengths.map(s => `- ${s}`).join('\n') : '*No specific strengths identified*'}
+            
+            ### 💡 Recommendations
+            ${reviewResult.recommendations.length > 0 ? reviewResult.recommendations.map(r => `- ${r}`).join('\n') : '*No additional recommendations*'}
+            
+            ---
+            ⏱️ *Estimated effort: ${reviewResult.estimatedEffort}* | 🔋 *Powered by Gemini 2.5 Flash*
+            `;
+            
+            // Buscar comentario existente
+            const { data: comments } = await github.rest.issues.listComments({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo
+            });
+            
+            const botComment = comments.find(comment => 
+              comment.user.type === 'Bot' && 
+              comment.body.includes('AI Code Review (Gemini 2.5 Flash)')
+            );
+            
+            if (botComment) {
+              // Actualizar comentario existente
+              await github.rest.issues.updateComment({
+                comment_id: botComment.id,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: comment
+              });
+              console.log('Updated existing comment');
+            } else {
+              // Crear nuevo comentario
+              await github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: comment
+              });
+              console.log('Created new comment');
+            }
+            
+      - name: ⚠️ Check for critical issues
+        if: steps.changed-files.outputs.any_changed == 'true'
+        working-directory: .github/scripts
+        run: |
+          if [ ! -f review-result.json ]; then
+            echo "No review result found, skipping critical check"
+            exit 0
+          fi
+          
+          node -e "
+            const fs = require('fs');
+            const review = JSON.parse(fs.readFileSync('review-result.json', 'utf8'));
+            const criticalIssues = review.issues.filter(i => i.severity === 'critical');
+            
+            if (criticalIssues.length > 0) {
+              console.error('❌ Critical issues found!');
+              console.error('Issues:');
+              criticalIssues.forEach(issue => {
+                console.error(\`  - [\${issue.file}] \${issue.message}\`);
+              });
+              console.error('');
+              console.error('⚠️  PR should not be merged until critical issues are resolved.');
+              process.exit(1);
+            }
+            
+            console.log('✅ No critical issues found. PR can be merged.');
+          "
+          
+      - name: 📊 Upload review results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-review-results
+          path: .github/scripts/review-result.json
+          retention-days: 30

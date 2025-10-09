@@ -1,5 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { AnalyticsProvider } from './contexts/AnalyticsContext';
+import { AnalyticsErrorBoundary } from './components/ErrorBoundary/AnalyticsErrorBoundary';
 import Layout from './components/Layout/Layout';
 import Hero from './components/Hero/Hero';
 import Features from './components/Features/Features';
@@ -23,39 +25,46 @@ import HelpCenter from './components/Pages/HelpCenter';
 import Contact from './components/Pages/Contact';
 
 function App() {
+  // En una implementación real, obtendrías el usuario del estado de autenticación
+  const currentUser = null; // TODO: Integrar con sistema de autenticación real
+
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={
-          <Layout>
-            <Hero />
-            <Features />
-            <Developers />
-            <Clients />
-            <Community />
-            <PhilanthropySection />
-            <Testimonials />
-            <CTA />
-          </Layout>
-        } />
-        <Route path="/project/:projectId" element={
-          <ProjectPage projectId={window.location.pathname.split('/')[2]} />
-        } />
-        <Route path="/developer/profile/:developerId" element={
-          <DeveloperProfilePage developerId={window.location.pathname.split('/')[3]} />
-        } />
-        <Route path="/developer/docs" element={<DeveloperDocsPage />} />
-        <Route path="/developer/bounties" element={<BountyBoard />} />
-        <Route path="/ziely-for-good" element={<ZielyForGoodPage />} />
-        <Route path="/privacy" element={<PrivacyPolicy />} />
-        <Route path="/terms" element={<TermsOfService />} />
-        <Route path="/gdpr" element={<GDPRCompliance />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/help" element={<HelpCenter />} />
-        <Route path="/contact" element={<Contact />} />
-      </Routes>
-    </Router>
+    <AnalyticsErrorBoundary>
+      <AnalyticsProvider user={currentUser}>
+        <Router>
+          <Routes>
+            <Route path="/" element={
+              <Layout>
+                <Hero />
+                <Features />
+                <Developers />
+                <Clients />
+                <Community />
+                <PhilanthropySection />
+                <Testimonials />
+                <CTA />
+              </Layout>
+            } />
+            <Route path="/project/:projectId" element={
+              <ProjectPage projectId={window.location.pathname.split('/')[2]} />
+            } />
+            <Route path="/developer/profile/:developerId" element={
+              <DeveloperProfilePage developerId={window.location.pathname.split('/')[3]} />
+            } />
+            <Route path="/developer/docs" element={<DeveloperDocsPage />} />
+            <Route path="/developer/bounties" element={<BountyBoard />} />
+            <Route path="/ziely-for-good" element={<ZielyForGoodPage />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfService />} />
+            <Route path="/gdpr" element={<GDPRCompliance />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/help" element={<HelpCenter />} />
+            <Route path="/contact" element={<Contact />} />
+          </Routes>
+        </Router>
+      </AnalyticsProvider>
+    </AnalyticsErrorBoundary>
   );
 }
 

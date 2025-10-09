@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, Clock, Star, Code, Zap, Award, ChevronRight, ExternalLink, Image, FileText, CheckCircle, UserPlus, MessageSquare } from 'lucide-react';
+import { Eye, Clock, Star, Zap, Award, ChevronRight, ExternalLink, CheckCircle, UserPlus, MessageSquare, Brain, AlertTriangle, ThumbsUp, Sparkles } from 'lucide-react';
 import Button from '../UI/Button';
+import { useAnalyticsContext } from '../../contexts/AnalyticsContext';
+import { pocReviewService, PocReviewResult } from '../../services/prReview/PocReviewService';
 
 interface PocSubmission {
   id: string;
@@ -34,8 +36,12 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
   selectedWinner,
   onSelectWinner
 }) => {
+  const { analytics } = useAnalyticsContext();
   const [submissions, setSubmissions] = useState<PocSubmission[]>([]);
   const [selectedSubmission, setSelectedSubmission] = useState<string | null>(null);
+  const [aiReviews, setAiReviews] = useState<Map<string, PocReviewResult>>(new Map());
+  const [reviewingSubmissionId, setReviewingSubmissionId] = useState<string | null>(null);
+  const [showReviewPanel, setShowReviewPanel] = useState<string | null>(null);
 
   // Generate encrypted names
   const generateEncryptedName = (name: string) => {
@@ -49,6 +55,14 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
   useEffect(() => {
     // Always show submissions once project has started (either poc_ready or active)
     if (projectStatus === 'completed') return;
+
+    // Track page view
+    analytics.trackPageView('poc_submissions', {
+      projectId,
+      totalSubmissions: submissions.length,
+      projectStatus,
+      isProjectActive
+    });
 
     const mockSubmissions: PocSubmission[] = [
       {
@@ -129,11 +143,207 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
   };
 
   const handleRequestImprovements = (submissionId: string) => {
+    const submission = submissions.find(s => s.id === submissionId);
+    
+    analytics.trackUserAction('click', 'request_poc_improvements', {
+      projectId,
+      submissionId,
+      developerId: submission?.developerName,
+      submissionTime: submission?.submissionTime
+    });
+    
     alert(`Request for improvements sent to developer ${submissionId}. They will be notified to update their PoC.`);
   };
 
+  const handleReviewWithAI = async (submissionId: string) => {
+    const submission = submissions.find(s => s.id === submissionId);
+    if (!submission) return;
+
+    setReviewingSubmissionId(submissionId);
+    
+    analytics.trackUserAction('click', 'ai_review_poc', {
+      projectId,
+      submissionId,
+      developerId: submission.developerName,
+      technologies: submission.technologies
+    });
+
+    try {
+      // Simular archivos del PoC (en producción vendría del repo o upload)
+      const mockPocSubmission = {
+        id: submissionId,
+        developerId: submissionId,
+        developerName: submission.developerName,
+        projectId,
+        files: [
+          {
+            path: 'src/App.tsx',
+            content: `// Sample React App for E-commerce
+import React from 'react';
+import ProductList from './components/ProductList';
+import ShoppingCart from './components/ShoppingCart';
+
+function App() {
+  const [cart, setCart] = useState([]);
+  
+  const addToCart = (product) => {
+    setCart([...cart, product]);
+  };
+
+  return (
+    <div className="app">
+      <header>
+        <h1>E-commerce Store</h1>
+      </header>
+      <main>
+        <ProductList onAddToCart={addToCart} />
+        <ShoppingCart items={cart} />
+      </main>
+    </div>
+  );
+}
+
+export default App;`,
+            size: 450
+          },
+          {
+            path: 'src/components/ProductList.tsx',
+            content: `import React, { useEffect, useState } from 'react';
+
+interface Product {
+  id: number;
+  name: string;
+  price: number;
+}
+
+const ProductList = ({ onAddToCart }) => {
+  const [products, setProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    // TODO: Add error handling
+    fetch('/api/products')
+      .then(res => res.json())
+      .then(data => setProducts(data));
+  }, []);
+
+  return (
+    <div className="product-list">
+      {products.map(product => (
+        <div key={product.id} className="product-card">
+          <h3>{product.name}</h3>
+          <p>Precio: {product.price}</p>
+          <button onClick={() => onAddToCart(product)}>
+            Add to Cart
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export default ProductList;`,
+            size: 680
+          }
+        ],
+        submittedAt: submission.submissionTime,
+        description: submission.approach,
+        repositoryUrl: submission.pocUrl
+      };
+
+      const review = await pocReviewService.reviewPocSubmission(mockPocSubmission, {
+        minScore: 70,
+        maxFilesToReview: 20
+      });
+
+      setAiReviews(prev => new Map(prev).set(submissionId, review));
+      setShowReviewPanel(submissionId);
+
+      analytics.trackUserAction('click', 'ai_review_completed', {
+        projectId,
+        submissionId,
+        score: review.score,
+        issuesCount: review.issues.length,
+        passedThreshold: review.passedThreshold,
+        tokensUsed: review.tokensUsed,
+        provider: review.provider
+      });
+
+    } catch (error) {
+      console.error('❌ Error completo al revisar PoC:', error);
+      
+      // Determinar el mensaje de error específico
+      let errorMessage = 'Error desconocido';
+      let errorDetails = '';
+      
+      if (error instanceof Error) {
+        errorMessage = error.message;
+        errorDetails = error.stack || '';
+        console.error('Error message:', errorMessage);
+        console.error('Error stack:', errorDetails);
+      }
+      
+      analytics.trackUserAction('error', 'ai_review_error', {
+        projectId,
+        submissionId,
+        error: errorMessage,
+        errorType: error instanceof Error ? error.constructor.name : typeof error
+      });
+      
+      // Mostrar error más descriptivo al usuario
+      if (errorMessage.includes('VITE_GEMINI_API_KEY')) {
+        alert('⚠️ API Key de Gemini no configurada.\n\nAgrega VITE_GEMINI_API_KEY en tu archivo .env y reinicia el servidor.');
+      } else if (errorMessage.includes('quota') || errorMessage.includes('rate limit')) {
+        alert('⚠️ Límite de uso de Gemini alcanzado.\n\nEspera unos minutos o verifica tu cuenta en Google AI Studio.');
+      } else if (errorMessage.includes('API key')) {
+        alert('⚠️ API Key inválida.\n\nVerifica que tu VITE_GEMINI_API_KEY sea correcta en el archivo .env');
+      } else {
+        alert(`❌ Error al revisar PoC con Gemini AI:\n\n${errorMessage}\n\nRevisa la consola del navegador (F12) para más detalles.`);
+      }
+    } finally {
+      setReviewingSubmissionId(null);
+    }
+  };
+
   const handleInviteMore = () => {
+    analytics.trackUserAction('click', 'invite_more_developers', {
+      projectId,
+      currentSubmissions: submissions.length,
+      timestamp: Date.now()
+    });
+    
     alert('Invitation sent to additional qualified developers. They will have the remaining time to submit their PoCs.');
+  };
+
+  const handleViewPoc = (submissionId: string) => {
+    const submission = submissions.find(s => s.id === submissionId);
+    const isCurrentlySelected = selectedSubmission === submissionId;
+    
+    analytics.trackUserAction('click', isCurrentlySelected ? 'hide_poc_details' : 'view_poc', {
+      projectId,
+      submissionId,
+      developerId: submission?.developerName,
+      viewerType: 'client',
+      submissionIndex: submissions.findIndex(s => s.id === submissionId),
+      technologies: submission?.technologies
+    });
+    
+    setSelectedSubmission(isCurrentlySelected ? null : submissionId);
+  };
+
+  const handleSelectWinner = (submissionId: string) => {
+    const submission = submissions.find(s => s.id === submissionId);
+    
+    analytics.trackConversion('winner_selection', undefined, {
+      projectId,
+      submissionId,
+      developerId: submission?.developerName,
+      totalSubmissions: submissions.length,
+      submissionRating: submission?.rating,
+      technologies: submission?.technologies,
+      estimatedTimeline: submission?.estimatedTimeline
+    });
+    
+    onSelectWinner(submissionId, submission);
   };
 
   // Show message when project is active but before PoC phase started
@@ -178,7 +388,7 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
         </div>
       ) : (
         <div className="space-y-6">
-          {submissions.map((submission, index) => (
+          {submissions.map((submission) => (
             <div
               key={submission.id}
               className={`border-2 rounded-xl p-6 transition-all duration-300 hover:shadow-lg relative ${
@@ -317,7 +527,7 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                   <div className="flex items-center space-x-3">
                     <button
-                      onClick={() => setSelectedSubmission(selectedSubmission === submission.id ? null : submission.id)}
+                      onClick={() => handleViewPoc(submission.id)}
                       className="text-blue-600 hover:text-blue-700 text-sm font-medium"
                     >
                       {selectedSubmission === submission.id ? 'Hide Details' : 'View Details'}
@@ -332,6 +542,17 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
                         Live Demo
                       </a>
                     )}
+                    {/* AI Review Button */}
+                    <button
+                      onClick={() => handleReviewWithAI(submission.id)}
+                      disabled={reviewingSubmissionId === submission.id}
+                      className="flex items-center space-x-1 text-purple-600 hover:text-purple-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Brain className="h-4 w-4" />
+                      <span>
+                        {reviewingSubmissionId === submission.id ? 'Reviewing...' : 'AI Review'}
+                      </span>
+                    </button>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -350,7 +571,7 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
                           variant="primary"
                           size="sm"
                           icon={CheckCircle}
-                          onClick={() => onSelectWinner(submission.id, submission)}
+                          onClick={() => handleSelectWinner(submission.id)}
                           className="bg-emerald-500 hover:bg-emerald-600"
                         >
                           Approve PoC
@@ -366,6 +587,185 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* AI Review Panel */}
+              {showReviewPanel === submission.id && aiReviews.has(submission.id) && (
+                <div className="mt-4 bg-gradient-to-br from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-xl p-6">
+                  {(() => {
+                    const review = aiReviews.get(submission.id)!;
+                    const getSeverityColor = (severity: string) => {
+                      switch (severity) {
+                        case 'critical': return 'bg-red-100 text-red-800 border-red-300';
+                        case 'high': return 'bg-orange-100 text-orange-800 border-orange-300';
+                        case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-300';
+                        case 'low': return 'bg-blue-100 text-blue-800 border-blue-300';
+                        default: return 'bg-gray-100 text-gray-800 border-gray-300';
+                      }
+                    };
+
+                    const getScoreColor = (score: number) => {
+                      if (score >= 80) return 'text-emerald-600';
+                      if (score >= 60) return 'text-yellow-600';
+                      return 'text-red-600';
+                    };
+
+                    const getScoreLabel = (score: number) => {
+                      if (score >= 90) return 'Excellent';
+                      if (score >= 80) return 'Good';
+                      if (score >= 70) return 'Fair';
+                      if (score >= 60) return 'Needs Improvement';
+                      return 'Poor';
+                    };
+
+                    return (
+                      <>
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center">
+                              <Brain className="h-6 w-6 text-white" />
+                            </div>
+                            <div>
+                              <h5 className="font-semibold text-purple-900">Revisión con IA</h5>
+                              <p className="text-sm text-purple-700">
+                                Powered by Google Gemini 2.5 Pro
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setShowReviewPanel(null)}
+                            className="text-purple-600 hover:text-purple-800 text-sm font-medium"
+                          >
+                            Ocultar Revisión
+                          </button>
+                        </div>
+
+                        {/* Overall Score */}
+                        <div className="bg-white rounded-lg p-4 mb-4">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-medium text-gray-700">Overall Quality Score</span>
+                            <span className={`text-2xl font-bold ${getScoreColor(review.score)}`}>
+                              {review.score}/100
+                            </span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-3 mb-2">
+                            <div
+                              className={`h-3 rounded-full transition-all duration-500 ${
+                                review.score >= 80 ? 'bg-emerald-500' :
+                                review.score >= 60 ? 'bg-yellow-500' : 'bg-red-500'
+                              }`}
+                              style={{ width: `${review.score}%` }}
+                            ></div>
+                          </div>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-gray-600">{getScoreLabel(review.score)}</span>
+                            {review.passedThreshold ? (
+                              <span className="flex items-center text-emerald-600 font-medium">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Passed Threshold
+                              </span>
+                            ) : (
+                              <span className="flex items-center text-orange-600 font-medium">
+                                <AlertTriangle className="h-3 w-3 mr-1" />
+                                Below Threshold
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Summary */}
+                        <div className="bg-white rounded-lg p-4 mb-4">
+                          <h6 className="font-semibold text-gray-900 mb-2">Summary</h6>
+                          <p className="text-sm text-gray-700">{review.summary}</p>
+                        </div>
+
+                        {/* Issues */}
+                        {review.issues.length > 0 && (
+                          <div className="bg-white rounded-lg p-4 mb-4">
+                            <div className="flex items-center justify-between mb-3">
+                              <h6 className="font-semibold text-gray-900">Issues Found ({review.issues.length})</h6>
+                              {review.estimatedEffort && (
+                                <span className="text-xs text-gray-600">
+                                  Est. effort: {review.estimatedEffort}
+                                </span>
+                              )}
+                            </div>
+                            <div className="space-y-3 max-h-64 overflow-y-auto">
+                              {review.issues.map((issue, idx) => (
+                                <div key={idx} className="border-l-4 pl-3 py-2 rounded-r" 
+                                     style={{borderColor: 
+                                       issue.severity === 'critical' ? '#dc2626' :
+                                       issue.severity === 'high' ? '#ea580c' :
+                                       issue.severity === 'medium' ? '#ca8a04' : '#3b82f6'
+                                     }}>
+                                  <div className="flex items-start justify-between mb-1">
+                                    <div className="flex items-center space-x-2">
+                                      <span className={`px-2 py-0.5 rounded text-xs font-medium border ${getSeverityColor(issue.severity)}`}>
+                                        {issue.severity.toUpperCase()}
+                                      </span>
+                                      <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
+                                        {issue.type}
+                                      </span>
+                                    </div>
+                                    <span className="text-xs text-gray-500">{issue.file}</span>
+                                  </div>
+                                  <p className="text-sm text-gray-800 font-medium mb-1">{issue.message}</p>
+                                  {issue.suggestion && (
+                                    <p className="text-sm text-gray-600 italic">💡 {issue.suggestion}</p>
+                                  )}
+                                  {issue.line && (
+                                    <p className="text-xs text-gray-500 mt-1">Line {issue.line}</p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Strengths */}
+                        {review.strengths.length > 0 && (
+                          <div className="bg-white rounded-lg p-4 mb-4">
+                            <h6 className="font-semibold text-gray-900 mb-3 flex items-center">
+                              <ThumbsUp className="h-4 w-4 mr-2 text-emerald-500" />
+                              Strengths
+                            </h6>
+                            <ul className="space-y-2">
+                              {review.strengths.map((strength, idx) => (
+                                <li key={idx} className="flex items-start text-sm text-gray-700">
+                                  <Sparkles className="h-4 w-4 text-emerald-500 mr-2 flex-shrink-0 mt-0.5" />
+                                  <span>{strength}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Recommendations */}
+                        {review.recommendations.length > 0 && (
+                          <div className="bg-white rounded-lg p-4">
+                            <h6 className="font-semibold text-gray-900 mb-3">Recommendations</h6>
+                            <ul className="space-y-2">
+                              {review.recommendations.map((rec, idx) => (
+                                <li key={idx} className="flex items-start text-sm text-gray-700">
+                                  <ChevronRight className="h-4 w-4 text-purple-500 mr-2 flex-shrink-0 mt-0.5" />
+                                  <span>{rec}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Metadata */}
+                        <div className="mt-4 pt-4 border-t border-purple-200 flex items-center justify-between text-xs text-purple-700">
+                          <span>Revisado el {new Date(review.reviewedAt).toLocaleString()}</span>
+                          {review.tokensUsed && (
+                            <span>{review.tokensUsed.toLocaleString()} tokens utilizados</span>
+                          )}
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
 
               {/* Expanded Details */}
               {selectedSubmission === submission.id && (

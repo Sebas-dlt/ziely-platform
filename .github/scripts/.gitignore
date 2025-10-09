@@ -1,0 +1,9 @@
+# Node modules
+node_modules/
+
+# Review results
+review-result.json
+
+# Logs
+*.log
+npm-debug.log*

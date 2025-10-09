@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowRight, ArrowLeft, CheckCircle, Target, Clock, DollarSign, Users, Code, Zap, X, Coins, Upload, FileText, Lightbulb, Settings, HelpCircle, Sparkles, Brain, BarChart3 } from 'lucide-react';
 import Button from '../UI/Button';
+import { useAnalyticsContext } from '../../contexts/AnalyticsContext';
+import { performanceMonitor } from '../../utils/performanceMonitoring';
 
 interface ProjectFlowProps {
   isOpen: boolean;
@@ -38,8 +40,11 @@ interface ProjectData {
 }
 
 const ProjectFlow: React.FC<ProjectFlowProps> = ({ isOpen, onClose }) => {
+  const { analytics } = useAnalyticsContext();
   const [currentStep, setCurrentStep] = useState(1);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [flowStartTime] = useState(Date.now());
+  const [stepStartTime, setStepStartTime] = useState(Date.now());
   const [projectData, setProjectData] = useState<ProjectData>({
     idea: '',
     timeline: '',
@@ -63,8 +68,29 @@ const ProjectFlow: React.FC<ProjectFlowProps> = ({ isOpen, onClose }) => {
 
   const totalSteps = 3;
 
+  // Track when flow opens/closes
+  useEffect(() => {
+    if (isOpen) {
+      analytics.trackEvent({
+        name: 'project_flow_opened',
+        properties: {
+          timestamp: Date.now(),
+          source: 'dashboard'
+        }
+      });
+      setStepStartTime(Date.now());
+    }
+  }, [isOpen, analytics]);
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
+    
+    analytics.trackUserAction('upload', 'project_files', {
+      filesCount: files.length,
+      totalSize: files.reduce((sum, file) => sum + file.size, 0),
+      fileTypes: files.map(file => file.type)
+    });
+    
     setProjectData(prev => ({
       ...prev,
       files: [...prev.files, ...files]
@@ -81,8 +107,28 @@ const ProjectFlow: React.FC<ProjectFlowProps> = ({ isOpen, onClose }) => {
   const handleAIAnalysis = async () => {
     setIsAnalyzing(true);
     
-    // Simulate AI analysis with realistic delay
-    await new Promise(resolve => setTimeout(resolve, 3000));
+    analytics.trackEvent({
+      name: 'ai_analysis_started',
+      properties: {
+        descriptionMode: projectData.descriptionMode,
+        ideaLength: projectData.idea.length,
+        filesCount: projectData.files.length,
+        timeline: projectData.timeline,
+        guidedAnswersComplete: isGuidedModeComplete()
+      }
+    });
+    
+    try {
+      // Simulate AI analysis with performance monitoring
+      const analysisResult = await performanceMonitor.monitorAsyncOperation(
+        'project_ai_analysis',
+        () => new Promise(resolve => setTimeout(resolve, 3000)),
+        {
+          descriptionMode: projectData.descriptionMode,
+          ideaLength: projectData.idea.length,
+          filesCount: projectData.files.length
+        }
+      );
     
     // Mock AI analysis results
     const mockAnalysis = {
@@ -112,15 +158,44 @@ const ProjectFlow: React.FC<ProjectFlowProps> = ({ isOpen, onClose }) => {
       ]
     };
 
-    setProjectData(prev => ({
-      ...prev,
-      aiAnalysis: mockAnalysis,
-      finalTokens: mockAnalysis.estimatedTokens,
-      finalBounty: mockAnalysis.recommendedBounty
-    }));
+      setProjectData(prev => ({
+        ...prev,
+        aiAnalysis: mockAnalysis,
+        finalTokens: mockAnalysis.estimatedTokens,
+        finalBounty: mockAnalysis.recommendedBounty
+      }));
 
-    setIsAnalyzing(false);
-    setCurrentStep(2);
+      analytics.trackEvent({
+        name: 'ai_analysis_completed',
+        properties: {
+          projectType: mockAnalysis.projectType,
+          complexity: mockAnalysis.complexity,
+          estimatedTokens: mockAnalysis.estimatedTokens,
+          recommendedBounty: mockAnalysis.recommendedBounty,
+          technologiesCount: mockAnalysis.recommendedTech.length,
+          deliverablesCount: mockAnalysis.deliverables.length,
+          success: true
+        }
+      });
+
+      setIsAnalyzing(false);
+      setCurrentStep(2);
+      setStepStartTime(Date.now());
+      
+    } catch (error) {
+      analytics.trackError({
+        error: error as Error,
+        context: {
+          operation: 'ai_analysis',
+          descriptionMode: projectData.descriptionMode,
+          ideaLength: projectData.idea.length
+        },
+        level: 'error'
+      });
+      
+      setIsAnalyzing(false);
+      // Handle error appropriately
+    }
   };
 
   const getTokenScope = (tokens: number) => {
@@ -159,8 +234,24 @@ const ProjectFlow: React.FC<ProjectFlowProps> = ({ isOpen, onClose }) => {
   };
 
   const handleNext = () => {
+    const stepDuration = Date.now() - stepStartTime;
+    
+    analytics.trackEvent({
+      name: 'project_flow_step_completed',
+      properties: {
+        step: currentStep,
+        stepName: getStepName(currentStep),
+        duration: stepDuration,
+        tokens: projectData.finalTokens,
+        timeline: projectData.timeline,
+        totalSteps,
+        progress: (currentStep / totalSteps) * 100
+      }
+    });
+    
     if (currentStep < totalSteps) {
       setCurrentStep(currentStep + 1);
+      setStepStartTime(Date.now());
     }
   };
 
@@ -170,17 +261,92 @@ const ProjectFlow: React.FC<ProjectFlowProps> = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleSubmit = () => {
-    console.log('Final Project Data:', projectData);
-    // Show success modal instead of alert
-    setCurrentStep(4); // New success step
+  const handleSubmit = async () => {
+    const totalFlowDuration = Date.now() - flowStartTime;
+    
+    try {
+      analytics.trackConversion('project_creation_started', projectData.finalBounty, {
+        tokens: projectData.finalTokens,
+        timeline: projectData.timeline,
+        flowDuration: totalFlowDuration,
+        contactInfo: projectData.contactInfo,
+        projectType: projectData.aiAnalysis?.projectType
+      });
+
+      // Simulate project creation
+      const result = await performanceMonitor.monitorAsyncOperation(
+        'project_creation',
+        () => new Promise(resolve => setTimeout(() => resolve({ id: 'proj_' + Math.random().toString(36).substr(2, 9) }), 1000)),
+        {
+          tokens: projectData.finalTokens,
+          bounty: projectData.finalBounty,
+          timeline: projectData.timeline
+        }
+      );
+
+      analytics.trackConversion('project_creation_completed', projectData.finalBounty, {
+        projectId: (result as any).id,
+        tokens: projectData.finalTokens,
+        bounty: projectData.finalBounty,
+        timeline: projectData.timeline,
+        totalDuration: totalFlowDuration,
+        success: true
+      });
+
+      console.log('Final Project Data:', projectData);
+      setCurrentStep(4); // New success step
+      
+    } catch (error) {
+      analytics.trackError({
+        error: error as Error,
+        context: {
+          step: 'project_creation',
+          tokens: projectData.finalTokens,
+          bounty: projectData.finalBounty,
+          flowDuration: totalFlowDuration
+        },
+        level: 'error'
+      });
+      
+      // Handle error appropriately
+    }
   };
 
   const handleCreateProject = () => {
     // Generate project ID and redirect
     const projectId = 'proj_' + Math.random().toString(36).substr(2, 9);
+    
+    analytics.trackUserAction('click', 'view_project_page', {
+      projectId,
+      source: 'project_flow_success'
+    });
+    
     window.open(`/project/${projectId}`, '_blank');
     onClose();
+  };
+
+  const handleCloseFlow = () => {
+    const flowDuration = Date.now() - flowStartTime;
+    
+    analytics.trackEvent({
+      name: 'project_flow_abandoned',
+      properties: {
+        step: currentStep,
+        stepName: getStepName(currentStep),
+        duration: flowDuration,
+        progress: (currentStep / totalSteps) * 100,
+        reason: 'user_closed',
+        hadAnalysis: !!projectData.aiAnalysis
+      }
+    });
+    
+    onClose();
+  };
+
+  // Helper function para obtener nombre del paso
+  const getStepName = (step: number) => {
+    const stepNames = ['description', 'ai_analysis', 'contact_info', 'success'];
+    return stepNames[step - 1] || `step_${step}`;
   };
 
   const updateProjectData = (field: string, value: any) => {
@@ -235,7 +401,7 @@ const ProjectFlow: React.FC<ProjectFlowProps> = ({ isOpen, onClose }) => {
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleCloseFlow}
             className="text-gray-400 hover:text-gray-600 transition-colors"
           >
             <X className="h-6 w-6" />

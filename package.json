@@ -10,6 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.65.0",
+    "@datadog/browser-rum": "^6.22.0",
+    "@datadog/browser-rum-react": "^6.22.0",
+    "@google/generative-ai": "^0.24.1",
     "@supabase/supabase-js": "^2.57.4",
     "@types/node": "^24.5.2",
     "@uiw/react-md-editor": "^4.0.8",

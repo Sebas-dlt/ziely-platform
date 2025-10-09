@@ -1,0 +1,24 @@
+{
+  "name": "github-ai-reviewer",
+  "version": "1.0.0",
+  "description": "Automated PR review using Gemini 2.5 Flash AI",
+  "main": "ai-review.js",
+  "type": "commonjs",
+  "scripts": {
+    "review": "node ai-review.js"
+  },
+  "keywords": [
+    "github",
+    "pull-request",
+    "code-review",
+    "ai",
+    "gemini",
+    "automation"
+  ],
+  "author": "Ziely Platform",
+  "license": "MIT",
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@octokit/rest": "^20.0.2"
+  }
+}
