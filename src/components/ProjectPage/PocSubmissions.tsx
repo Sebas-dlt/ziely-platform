@@ -3,6 +3,9 @@ import { Eye, Clock, Star, Zap, Award, ChevronRight, ExternalLink, CheckCircle, 
 import Button from '../UI/Button';
 import { useAnalyticsContext } from '../../contexts/AnalyticsContext';
 import { pocReviewService, PocReviewResult } from '../../services/prReview/PocReviewService';
+import { ChatPanel } from './ChatPanel';
+import { createAIChatService } from '../../services/prReview/AIChatService';
+import type { AIChatService } from '../../services/prReview/AIChatService';
 
 interface PocSubmission {
   id: string;
@@ -42,6 +45,11 @@ const PocSubmissions: React.FC<PocSubmissionsProps> = ({
   const [aiReviews, setAiReviews] = useState<Map<string, PocReviewResult>>(new Map());
   const [reviewingSubmissionId, setReviewingSubmissionId] = useState<string | null>(null);
   const [showReviewPanel, setShowReviewPanel] = useState<string | null>(null);
+  
+  // Chat states
+  const [chatService, setChatService] = useState<AIChatService | null>(null);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [activeChatReview, setActiveChatReview] = useState<PocReviewResult | null>(null);
 
   // Generate encrypted names
   const generateEncryptedName = (name: string) => {
@@ -302,6 +310,45 @@ export default ProductList;`,
     } finally {
       setReviewingSubmissionId(null);
     }
+  };
+
+  // Initialize chat service on mount
+  useEffect(() => {
+    const service = createAIChatService();
+    if (service) {
+      setChatService(service);
+      console.log('✅ Chat service initialized');
+    } else {
+      console.warn('⚠️ Chat service could not be initialized (missing API key)');
+    }
+  }, []);
+
+  // Handle opening chat for a review
+  const handleOpenChat = (submissionId: string) => {
+    const review = aiReviews.get(submissionId);
+    if (!review || !chatService) {
+      alert('⚠️ Primero debes realizar un AI Review para poder chatear sobre los resultados.');
+      return;
+    }
+
+    setActiveChatReview(review);
+    setIsChatOpen(true);
+
+    analytics.trackUserAction('click', 'open_ai_chat', {
+      projectId,
+      submissionId,
+      reviewScore: review.score,
+      issuesCount: review.issues.length
+    });
+  };
+
+  const handleCloseChat = () => {
+    setIsChatOpen(false);
+    
+    analytics.trackUserAction('click', 'close_ai_chat', {
+      projectId,
+      timestamp: Date.now()
+    });
   };
 
   const handleInviteMore = () => {
@@ -754,6 +801,28 @@ export default ProductList;`,
                           </div>
                         )}
 
+                        {/* Chat with AI Button */}
+                        <div className="bg-gradient-to-r from-purple-100 to-blue-100 rounded-lg p-4 mt-4">
+                          <div className="flex items-center justify-between">
+                            <div className="flex-1">
+                              <h6 className="font-semibold text-purple-900 mb-1">
+                                💬 ¿Tienes preguntas sobre el review?
+                              </h6>
+                              <p className="text-sm text-purple-700">
+                                Chatea con la IA para obtener explicaciones detalladas sobre los issues, 
+                                mejores prácticas y sugerencias personalizadas.
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => handleOpenChat(submission.id)}
+                              className="ml-4 px-6 py-3 bg-gradient-to-br from-purple-500 to-blue-500 text-white rounded-xl hover:from-purple-600 hover:to-blue-600 transition-all flex items-center gap-2 font-medium shadow-lg hover:shadow-xl"
+                            >
+                              <MessageSquare className="h-5 w-5" />
+                              Abrir Chat
+                            </button>
+                          </div>
+                        </div>
+
                         {/* Metadata */}
                         <div className="mt-4 pt-4 border-t border-purple-200 flex items-center justify-between text-xs text-purple-700">
                           <span>Revisado el {new Date(review.reviewedAt).toLocaleString()}</span>
@@ -875,6 +944,14 @@ export default ProductList;`,
           )}
         </div>
       )}
+
+      {/* AI Chat Panel */}
+      <ChatPanel
+        isOpen={isChatOpen}
+        onClose={handleCloseChat}
+        chatService={chatService}
+        reviewResult={activeChatReview}
+      />
     </div>
   );
 };
