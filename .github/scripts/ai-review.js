@@ -268,6 +268,10 @@ Responde ahora con el JSON de review:`;
       console.log(`   Strengths: ${review.strengths.length}`);
       console.log(`   Recommendations: ${review.recommendations.length}`);
       
+      // 5. Generate inline comments for issues with file/line info
+      const inlineComments = await this.generateInlineComments(review.issues, prData);
+      review.inlineComments = inlineComments;
+      
       return review;
 
     } catch (error) {
@@ -342,15 +346,180 @@ Responde ahora con el JSON de review:`;
   }
 
   /**
+   * Generate inline comments from issues
+   */
+  async generateInlineComments(issues, prData) {
+    console.log(`\n📍 Generating inline comments for ${issues.length} issues...`);
+    
+    const comments = [];
+    
+    for (const issue of issues) {
+      try {
+        // Extract file and line number from issue
+        const fileMatch = issue.file || issue.location || '';
+        const lineMatch = issue.line || this.extractLineNumber(issue.description);
+        
+        if (!fileMatch || !lineMatch) {
+          console.log(`⚠️ Skipping issue without file/line: ${issue.description.substring(0, 50)}...`);
+          continue;
+        }
+
+        // Calculate position in diff
+        const position = await this.calculatePosition(fileMatch, lineMatch, prData);
+        
+        if (!position) {
+          console.log(`⚠️ Could not find position for ${fileMatch}:${lineMatch}`);
+          continue;
+        }
+
+        // Format comment body
+        const body = this.formatInlineCommentBody(issue);
+        
+        comments.push({
+          path: fileMatch,
+          position: position,
+          body: body
+        });
+
+        console.log(`✅ Comment created for ${fileMatch}:${lineMatch} (position ${position})`);
+        
+      } catch (error) {
+        console.error(`❌ Error creating inline comment:`, error.message);
+      }
+    }
+
+    console.log(`✅ Generated ${comments.length} inline comments`);
+    return comments;
+  }
+
+  /**
+   * Extract line number from issue description
+   */
+  extractLineNumber(description) {
+    // Try to find patterns like "line 45" or "línea 45" or "L45"
+    const patterns = [
+      /line\s+(\d+)/i,
+      /línea\s+(\d+)/i,
+      /L(\d+)/,
+      /:(\d+):/
+    ];
+
+    for (const pattern of patterns) {
+      const match = description.match(pattern);
+      if (match) {
+        return parseInt(match[1]);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Calculate position in PR diff for a specific line
+   */
+  async calculatePosition(filename, lineNumber, prData) {
+    try {
+      // Get the file diff
+      const file = prData.files.find(f => f.filename === filename);
+      if (!file) {
+        console.log(`❌ File not found in PR: ${filename}`);
+        return null;
+      }
+
+      // Parse the patch to find the line position
+      const patch = file.patch;
+      if (!patch) {
+        console.log(`❌ No patch available for ${filename}`);
+        return null;
+      }
+
+      const lines = patch.split('\n');
+      let currentLine = 0;
+      let position = 0;
+
+      for (const line of lines) {
+        position++;
+        
+        // Skip diff headers
+        if (line.startsWith('@@')) {
+          // Extract the starting line number from @@ -a,b +c,d @@
+          const match = line.match(/\+(\d+)/);
+          if (match) {
+            currentLine = parseInt(match[1]) - 1;
+          }
+          continue;
+        }
+
+        // Track line numbers (only for added/context lines)
+        if (line.startsWith('+')) {
+          currentLine++;
+          if (currentLine === lineNumber) {
+            return position;
+          }
+        } else if (line.startsWith(' ')) {
+          // Context line
+          currentLine++;
+          if (currentLine === lineNumber) {
+            return position;
+          }
+        }
+        // Deleted lines (starting with -) don't increment currentLine
+      }
+
+      console.log(`❌ Line ${lineNumber} not found in diff for ${filename}`);
+      return null;
+
+    } catch (error) {
+      console.error(`❌ Error calculating position:`, error.message);
+      return null;
+    }
+  }
+
+  /**
+   * Format inline comment body with severity and suggestions
+   */
+  formatInlineCommentBody(issue) {
+    const severityEmojis = {
+      critical: '🔴',
+      high: '🟠',
+      medium: '🟡',
+      low: '🔵',
+      info: 'ℹ️'
+    };
+
+    const emoji = severityEmojis[issue.severity?.toLowerCase()] || '📌';
+    
+    let body = `${emoji} **${issue.severity?.toUpperCase() || 'ISSUE'}**: ${issue.description}\n\n`;
+    
+    if (issue.suggestion) {
+      body += `💡 **Sugerencia**: ${issue.suggestion}\n\n`;
+    }
+
+    if (issue.impact) {
+      body += `⚡ **Impacto**: ${issue.impact}\n\n`;
+    }
+
+    body += `---\n*AI Code Review powered by Gemini 2.5 Flash*`;
+    
+    return body;
+  }
+
+  /**
    * Save review result to file
    */
-  saveResult(review) {
+  saveResult(review, inlineComments = []) {
     const resultPath = 'review-result.json';
+    const result = {
+      ...review,
+      inlineComments: inlineComments
+    };
+    
     fs.writeFileSync(
       resultPath,
-      JSON.stringify(review, null, 2)
+      JSON.stringify(result, null, 2)
     );
     console.log(`💾 Review result saved to ${resultPath}`);
+    console.log(`📊 Total inline comments: ${inlineComments.length}`);
   }
 }
 
@@ -364,7 +533,7 @@ Responde ahora con el JSON de review:`;
   try {
     const reviewer = new GitHubPRReviewer();
     const review = await reviewer.reviewPR();
-    reviewer.saveResult(review);
+    reviewer.saveResult(review, review.inlineComments || []);
     
     console.log('━'.repeat(60));
     console.log('✅ Review completed successfully!');

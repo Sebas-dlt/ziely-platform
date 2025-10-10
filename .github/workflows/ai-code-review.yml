@@ -66,7 +66,7 @@ jobs:
         working-directory: .github/scripts
         run: node ai-review.js
           
-      - name: 💬 Comment on PR
+      - name: 💬 Create GitHub Review with inline comments
         if: steps.changed-files.outputs.any_changed == 'true' && always()
         uses: actions/github-script@v7
         with:
@@ -92,8 +92,8 @@ jobs:
             
             const scoreEmoji = getScoreEmoji(reviewResult.score);
             
-            // Formatear issues por severidad
-            const formatIssues = (issues) => {
+            // Formatear issues por severidad (solo para el comentario general)
+            const formatIssuesSummary = (issues) => {
               const severityOrder = ['critical', 'high', 'medium', 'low', 'info'];
               const grouped = {};
               
@@ -114,32 +114,26 @@ jobs:
                   info: 'ℹ️'
                 };
                 
-                formatted += `\n#### ${severityEmojis[severity]} ${severity.toUpperCase()} (${items.length})\n\n`;
-                
-                items.forEach(issue => {
-                  formatted += `- **\`${issue.file}\`**`;
-                  if (issue.line) formatted += ` (line ${issue.line})`;
-                  formatted += `\n  - **Type:** ${issue.type}\n`;
-                  formatted += `  - **Issue:** ${issue.message}\n`;
-                  if (issue.suggestion) {
-                    formatted += `  - **💡 Suggestion:** ${issue.suggestion}\n`;
-                  }
-                  formatted += '\n';
-                });
+                formatted += `- ${severityEmojis[severity]} **${severity.toUpperCase()}:** ${items.length}\n`;
               }
               
               return formatted || '*No issues found*';
             };
             
-            const comment = `## 🤖 AI Code Review (Gemini 2.5 Flash)
+            // Crear cuerpo del review (comentario general)
+            const reviewBody = `## 🤖 AI Code Review (Gemini 2.5 Flash)
             
             ${scoreEmoji} **Score:** ${reviewResult.score}/100
             
             ### 📊 Summary
             ${reviewResult.summary}
             
-            ### 🐛 Issues Found (${reviewResult.issues.length})
-            ${formatIssues(reviewResult.issues)}
+            ### 🐛 Issues Breakdown
+            ${formatIssuesSummary(reviewResult.issues)}
+            
+            ${reviewResult.inlineComments && reviewResult.inlineComments.length > 0 
+              ? `📍 **${reviewResult.inlineComments.length} inline comments** have been added to specific lines of code.`
+              : ''}
             
             ### ✨ Strengths
             ${reviewResult.strengths.length > 0 ? reviewResult.strengths.map(s => `- ${s}`).join('\n') : '*No specific strengths identified*'}
@@ -151,36 +145,48 @@ jobs:
             ⏱️ *Estimated effort: ${reviewResult.estimatedEffort}* | 🔋 *Powered by Gemini 2.5 Flash*
             `;
             
-            // Buscar comentario existente
-            const { data: comments } = await github.rest.issues.listComments({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo
-            });
+            // Determinar el tipo de review
+            const hasкритical = reviewResult.issues.some(i => i.severity === 'critical');
+            const reviewEvent = hasкритical ? 'REQUEST_CHANGES' : 
+                               (reviewResult.score < 70 ? 'COMMENT' : 'APPROVE');
             
-            const botComment = comments.find(comment => 
-              comment.user.type === 'Bot' && 
-              comment.body.includes('AI Code Review (Gemini 2.5 Flash)')
-            );
-            
-            if (botComment) {
-              // Actualizar comentario existente
-              await github.rest.issues.updateComment({
-                comment_id: botComment.id,
+            try {
+              // Crear review con comentarios inline
+              const reviewParams = {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                body: comment
-              });
-              console.log('Updated existing comment');
-            } else {
-              // Crear nuevo comentario
+                pull_number: context.issue.number,
+                body: reviewBody,
+                event: reviewEvent
+              };
+              
+              // Agregar comentarios inline si existen
+              if (reviewResult.inlineComments && reviewResult.inlineComments.length > 0) {
+                reviewParams.comments = reviewResult.inlineComments;
+                console.log(`Adding ${reviewResult.inlineComments.length} inline comments`);
+              }
+              
+              await github.rest.pulls.createReview(reviewParams);
+              
+              console.log(`✅ Review created successfully (${reviewEvent})`);
+              console.log(`   - Score: ${reviewResult.score}/100`);
+              console.log(`   - Issues: ${reviewResult.issues.length}`);
+              console.log(`   - Inline comments: ${reviewResult.inlineComments?.length || 0}`);
+              
+            } catch (error) {
+              console.error('❌ Error creating review:', error.message);
+              
+              // Fallback: crear comentario simple si la review falla
+              console.log('Falling back to simple comment...');
+              
               await github.rest.issues.createComment({
                 issue_number: context.issue.number,
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                body: comment
+                body: reviewBody
               });
-              console.log('Created new comment');
+              
+              console.log('✅ Simple comment created as fallback');
             }
             
       - name: ⚠️ Check for critical issues
