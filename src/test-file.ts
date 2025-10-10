@@ -1,5 +1,5 @@
 // src/test-file.ts
-const API_KEY = "hardcoded-secret-key"; // Security issue
+const API_KEY = "hardcoded-secret-key"; // Security issues
 
 function calculateTotal(items) { // Missing type annotations
   let total = 0;
