@@ -5,6 +5,20 @@ All notable changes to the Ziely Platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0](https://github.com/Sebas-dlt/ziely-platform/compare/v1.0.1...v1.1.0) (2025-10-11)
+
+### ⚠ BREAKING CHANGES
+
+* **tools:** Commits must now follow Conventional Commits format locally
+
+### 🚀 Features
+
+* **tools:** add commitlint and husky for local commit validation ([fe0e753](https://github.com/Sebas-dlt/ziely-platform/commit/fe0e7530351a831d199388bc7c2f17314c30b05e))
+
+### 🐛 Bug Fixes
+
+* **tools:** update husky hooks for v10 compatibility ([c7e2c31](https://github.com/Sebas-dlt/ziely-platform/commit/c7e2c31c061d8cb3059c1d866387dfba69539048))
+
 ## [1.0.1](https://github.com/Sebas-dlt/ziely-platform/compare/v1.0.0...v1.0.1) (2025-10-11)
 
 ### 📝 Documentation
