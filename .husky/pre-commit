@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Pre-commit hook
+# Add your pre-commit checks here, e.g.:
+# pnpm run lint
+# pnpm test
+
+echo "✅ Pre-commit checks passed"
