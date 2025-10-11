@@ -5,6 +5,32 @@ All notable changes to the Ziely Platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.0 (2025-10-11)
+
+### 🚀 Features
+
+* Add AI Chat Interactive (Feature 3 Phase 3) ([3899d62](https://github.com/Sebas-dlt/ziely-platform/commit/3899d62bef98e61c80a9edb45777853aed236d78))
+* Add inline comments to AI code review ([82ad937](https://github.com/Sebas-dlt/ziely-platform/commit/82ad93764db6bd18e1e9fbfec3ca4627abf3e0c5))
+* mejoras PR Review LLM ([0e28c4b](https://github.com/Sebas-dlt/ziely-platform/commit/0e28c4b137d3794c922240a09a81e2e386c9fa85))
+* mejoras PR Review LLM Phase 1 ([5e8661b](https://github.com/Sebas-dlt/ziely-platform/commit/5e8661b7b30655b585b83771a8ec30610fe0ef60))
+* **ui:** update start button text color to emerald gradient ([05cd104](https://github.com/Sebas-dlt/ziely-platform/commit/05cd104a22e7ef502a6351e2e27f1fc970ab709f))
+* update start button color ([f9b7610](https://github.com/Sebas-dlt/ziely-platform/commit/f9b7610c54f2c3a9080a41c422c1750ead738baf)), closes [#1](https://github.com/Sebas-dlt/ziely-platform/issues/1)
+
+### 🐛 Bug Fixes
+
+* add pnpm lockfile and update CSS imports ([6e2ea08](https://github.com/Sebas-dlt/ziely-platform/commit/6e2ea082e5159a9a4f2b904096453598293327ac))
+* **ci:** resolve pnpm lockfile compatibility in GitHub Actions ([fe5920a](https://github.com/Sebas-dlt/ziely-platform/commit/fe5920a1514459dca555aea8a4af453f188b4cb6))
+* **deps:** add missing conventional-changelog-conventionalcommits package ([c129b6d](https://github.com/Sebas-dlt/ziely-platform/commit/c129b6d9ed5a092941cea03e324dc4c849ced81b))
+
+### 📝 Documentation
+
+* Add merge summary documentation ([050c2cd](https://github.com/Sebas-dlt/ziely-platform/commit/050c2cdf532be09dda431149d797f8be31bb1adf))
+* Add PR Review LLM status documentation ([12a5f84](https://github.com/Sebas-dlt/ziely-platform/commit/12a5f84f94c13d2a81fae7c041d9b6326fb7548b))
+
+### 📦 Build System
+
+* configure semantic-release for automated versioning ([92ad6c4](https://github.com/Sebas-dlt/ziely-platform/commit/92ad6c4b461b4ee4c4a38fb0629e487b65552163))
+
 ## [Unreleased]
 
 ### 🚀 Features

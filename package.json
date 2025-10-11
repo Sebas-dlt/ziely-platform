@@ -1,7 +1,7 @@
 {
   "name": "ziely-platform",
   "private": true,
-  "version": "0.0.0-development",
+  "version": "1.0.0",
   "type": "module",
   "packageManager": "pnpm@10.18.1",
   "description": "Ziely Platform - AI-powered development marketplace connecting clients with skilled developers",
