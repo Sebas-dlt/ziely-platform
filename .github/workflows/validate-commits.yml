@@ -1,0 +1,58 @@
+name: Validate Commits
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  validate:
+    name: Validate Conventional Commits
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check commit messages
+        run: |
+          echo "Checking commit messages for conventional commit format..."
+          
+          # Get all commits in the PR
+          COMMITS=$(git log --format=%s origin/${{ github.base_ref }}..HEAD)
+          
+          # Conventional commit regex
+          PATTERN="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\(.+\))?(!)?: .{1,}"
+          
+          INVALID_COMMITS=""
+          
+          while IFS= read -r commit; do
+            if ! echo "$commit" | grep -qE "$PATTERN"; then
+              INVALID_COMMITS="${INVALID_COMMITS}❌ $commit\n"
+            else
+              echo "✅ $commit"
+            fi
+          done <<< "$COMMITS"
+          
+          if [ ! -z "$INVALID_COMMITS" ]; then
+            echo -e "\n⚠️  Invalid commit messages found:\n"
+            echo -e "$INVALID_COMMITS"
+            echo -e "\n📝 Please follow Conventional Commits format:"
+            echo "   feat: add new feature"
+            echo "   fix: resolve bug"
+            echo "   docs: update documentation"
+            echo ""
+            echo "See CONTRIBUTING.md for more examples."
+            exit 1
+          fi
+          
+          echo "✅ All commits follow Conventional Commits format!"
+
+      - name: Predict next version
+        run: |
+          echo "Installing semantic-release..."
+          npm install -g semantic-release @semantic-release/commit-analyzer
+          
+          echo "Predicting next version..."
+          npx semantic-release --dry-run || true
