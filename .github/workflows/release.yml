@@ -55,9 +55,9 @@ jobs:
         run: pnpm run build
         continue-on-error: true
 
-      - name: Run linter
-        run: pnpm run lint
-        continue-on-error: true
+      # Lint step removed from release workflow to prevent noise
+      # Lint errors should be fixed separately and don't block releases
+      # Use the validate-commits workflow for PR validation
 
       - name: Verify semantic-release config
         run: |
