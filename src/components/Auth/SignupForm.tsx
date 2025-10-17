@@ -11,7 +11,7 @@ export interface SignupFormProps {
 
 export function SignupForm({ userType = 'developer' }: SignupFormProps) {
   const navigate = useNavigate()
-  const { signUpWithEmail, loading, error: authError } = useAuth()
+  const { signUp, loading, error: authError } = useAuth()
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -64,17 +64,13 @@ export function SignupForm({ userType = 'developer' }: SignupFormProps) {
     if (!validateForm()) return
 
     try {
-      await signUpWithEmail({
-        email: formData.email,
-        password: formData.password,
-        fullName: formData.fullName,
-        userType: formData.userType
+      await signUp(formData.email, formData.password, {
+        full_name: formData.fullName,
+        user_type: formData.userType
       })
 
       // Redirige a confirmación o dashboard
-      navigate('/auth/confirm-email', {
-        state: { email: formData.email }
-      })
+      navigate('/dashboard')
     } catch (err) {
       console.error('Signup error:', err)
     }

@@ -23,6 +23,7 @@ import Login from './components/Auth/Login';
 import About from './components/Pages/About';
 import HelpCenter from './components/Pages/HelpCenter';
 import Contact from './components/Pages/Contact';
+import LoginPage from './app/auth/login/page';
 
 function App() {
   // En una implementación real, obtendrías el usuario del estado de autenticación
