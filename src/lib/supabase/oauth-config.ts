@@ -103,7 +103,6 @@ export type OAuthFlowState = typeof OAUTH_FLOW_STATES[keyof typeof OAUTH_FLOW_ST
  */
 export const OAUTH_REDIRECT_ROUTES = {
   DEVELOPER: '/dashboard/developer',
-  INVESTOR: '/dashboard/investor',
   ADMIN: '/dashboard/admin',
   DEFAULT: '/dashboard'
 } as const
@@ -123,8 +122,6 @@ export function getOAuthRedirectRoute(user?: OAuthSession['user']): string {
   switch (role) {
     case 'developer':
       return OAUTH_REDIRECT_ROUTES.DEVELOPER
-    case 'investor':
-      return OAUTH_REDIRECT_ROUTES.INVESTOR
     case 'admin':
       return OAUTH_REDIRECT_ROUTES.ADMIN
     default:

@@ -2,8 +2,6 @@
 export const DASHBOARD_ROUTES: Record<string, string> = {
   developer: '/dashboard/developer',
   cliente: '/dashboard/cliente',
-  company: '/dashboard/company',
-  investor: '/dashboard/investor',
   admin: '/dashboard/admin',
 }
 
@@ -14,8 +12,7 @@ export function normalizeRole(role?: string): UserRole {
   const r = role.toLowerCase()
   if (r === 'dev' || r === 'developer') return 'developer'
   if (r === 'cliente' || r === 'client') return 'cliente'
-  if (r === 'company' || r === 'empresa') return 'company'
-  if (r === 'investor' || r === 'inversionista') return 'investor'
+  // company and investor dashboards removed; default to developer when unknown
   if (r === 'admin' || r === 'administrator') return 'admin'
   return 'developer'
 }

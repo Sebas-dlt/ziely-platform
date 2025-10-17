@@ -45,26 +45,14 @@ export function DashboardLayout({
       { label: 'Earnings', path: '/dashboard/payments', icon: DollarSign },
       { label: 'Saved', path: '/dashboard/saved', icon: Bookmark }
     ],
-    cliente: [
+    client: [
       { label: 'Overview', path: '/dashboard/cliente', icon: Home },
       { label: 'Projects', path: '/dashboard/projects', icon: Briefcase },
       { label: 'Developers', path: '/dashboard/developers', icon: Users },
       { label: 'Payments', path: '/dashboard/payments', icon: DollarSign },
       { label: 'Saved', path: '/dashboard/saved', icon: Bookmark }
     ],
-    company: [
-      { label: 'Overview', path: '/dashboard/company', icon: Home },
-      { label: 'Projects', path: '/dashboard/projects', icon: Briefcase },
-      { label: 'Developers', path: '/dashboard/developers', icon: Users },
-      { label: 'Payments', path: '/dashboard/payments', icon: DollarSign },
-      { label: 'Profile', path: '/dashboard/profile', icon: User }
-    ],
-    investor: [
-      { label: 'Overview', path: '/dashboard/investor', icon: Home },
-      { label: 'Investments', path: '/dashboard/investments', icon: TrendingUp },
-      { label: 'Portfolio', path: '/dashboard/portfolio', icon: Briefcase },
-      { label: 'Profile', path: '/dashboard/profile', icon: User }
-    ],
+    // company and investor roles removed to simplify dashboards
     admin: [
       { label: 'Overview', path: '/dashboard/admin', icon: Home },
       { label: 'Users', path: '/dashboard/users', icon: Users },
@@ -74,7 +62,9 @@ export function DashboardLayout({
     ]
   }
 
-  const currentNavItems = navItems[userType as keyof typeof navItems] || navItems.developer
+  // userType may come from metadata in Spanish 'cliente' — normalize to keys used here
+  const normalizedUserType = (userType === 'cliente' ? 'client' : userType) as keyof typeof navItems
+  const currentNavItems = navItems[normalizedUserType] || navItems.developer
   const userInitials = user?.user_metadata?.full_name
     ?.split(' ')
     .map((n: string) => n[0])

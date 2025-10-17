@@ -26,8 +26,6 @@ import SignupPage from './app/auth/signup/page';
 import GoogleCallbackPage from './app/auth/google/callback/page';
 import GitHubCallbackPage from './app/auth/github/callback/page';
 import DeveloperDashboard from './app/dashboard/developer/page';
-import CompanyDashboard from './app/dashboard/company/page';
-import InvestorDashboard from './app/dashboard/investor/page';
 import DashboardPage from './app/dashboard/page';
 import DevDashboard from './app/dashboard/dev/page';
 import ClienteDashboard from './app/dashboard/cliente/page';
@@ -35,8 +33,6 @@ import AdminDashboard from './app/dashboard/admin/page';
 
 // Alias para compatibilidad con nuevos roles
 const LegacyDevDashboard = DeveloperDashboard;
-const LegacyClienteDashboard = CompanyDashboard;
-const LegacyAdminDashboard = InvestorDashboard;
 
 function App() {
   // En una implementación real, obtendrías el usuario del estado de autenticación
@@ -81,8 +77,7 @@ function App() {
             <Route path="/dashboard/admin" element={<AdminDashboard />} />
             {/* Legacy routes for backward compatibility */}
             <Route path="/dashboard/developer" element={<LegacyDevDashboard />} />
-            <Route path="/dashboard/company" element={<LegacyClienteDashboard />} />
-            <Route path="/dashboard/investor" element={<LegacyAdminDashboard />} />
+            {/* /dashboard/company and /dashboard/investor removed */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/about" element={<About />} />

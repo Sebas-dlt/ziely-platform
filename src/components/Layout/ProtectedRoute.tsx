@@ -7,7 +7,7 @@ import { useAuthorization } from '@/hooks/useAuthorization'
 
 export interface ProtectedRouteProps {
   children: ReactNode
-  requiredRole?: 'developer' | 'company' | 'investor' | 'admin'
+  requiredRole?: 'developer' | 'admin' | 'client'
   requiredPermissions?: string[]
   fallback?: ReactNode
 }
