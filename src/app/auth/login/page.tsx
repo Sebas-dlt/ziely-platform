@@ -5,6 +5,8 @@ import { useAuth } from '@/hooks/useAuth'
 import { useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { SocialLoginButtons } from '@/components/Auth/SocialLoginButtons'
+import { ArrowRight, LogIn } from 'lucide-react'
+import Layout from '@/components/Layout/Layout'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -72,138 +74,166 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-900 flex items-center justify-center px-4 py-12">
-      <div className="w-full">
-        {/* Background Elements */}
-        <div className="absolute top-0 left-0 w-full h-full opacity-10">
-          <div className="absolute top-10 left-10 w-72 h-72 bg-white rounded-full mix-blend-multiply filter blur-xl"></div>
-          <div className="absolute top-40 right-10 w-72 h-72 bg-white rounded-full mix-blend-multiply filter blur-xl animation-delay-2000"></div>
-          <div className="absolute bottom-10 left-1/2 w-72 h-72 bg-white rounded-full mix-blend-multiply filter blur-xl animation-delay-4000"></div>
-        </div>
-
-        {/* Container */}
-        <div className="relative z-10 flex flex-col items-center">
-          {/* Logo Section */}
-          <div className="text-center mb-12">
-            <h1 className="text-5xl font-bold text-white mb-2">Ziely</h1>
-            <p className="text-xl text-blue-100">Conecta Desarrolladores con Oportunidades</p>
-          </div>
-
-          {/* Login Form */}
-          <div className="w-full max-w-md">
-            <div className="bg-white rounded-lg shadow-lg p-8">
-              {/* Header */}
+    <Layout>
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-emerald-50 pt-24 pb-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left Column - Content */}
+            <div className="hidden lg:block">
               <div className="mb-8">
-                <h2 className="text-3xl font-bold text-gray-900">Bienvenido</h2>
-                <p className="text-gray-600 mt-2">Inicia sesión en tu cuenta</p>
+                <h1 className="text-4xl font-bold text-gray-900 mb-4">
+                  Bienvenido de Vuelta
+                </h1>
+                <p className="text-xl text-gray-600">
+                  Accede a tu cuenta para continuar resolviendo proyectos y ganando dinero.
+                </p>
               </div>
 
-              {/* Error Message */}
-              {authError && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-red-800 text-sm font-medium">{authError}</p>
-                </div>
-              )}
-
-              {/* Login Form */}
-              <form onSubmit={handleSubmit} className="space-y-4 mb-6">
-                {/* Email */}
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                    Correo electrónico
-                  </label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="tu@email.com"
-                    className={`w-full px-4 py-2 border rounded-lg font-medium text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      errors.email ? 'border-red-500' : 'border-gray-300'
-                    }`}
-                  />
-                  {errors.email && <p className="text-red-600 text-sm mt-1">{errors.email}</p>}
+              {/* Benefits */}
+              <div className="space-y-6">
+                <div className="flex items-start space-x-4">
+                  <div className="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <LogIn className="h-6 w-6 text-emerald-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-900 mb-1">Acceso Inmediato</h3>
+                    <p className="text-gray-600">Visualiza proyectos disponibles en tu dashboard</p>
+                  </div>
                 </div>
 
-                {/* Password */}
-                <div>
-                  <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                    Contraseña
-                  </label>
-                  <div className="relative">
+                <div className="flex items-start space-x-4">
+                  <div className="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <ArrowRight className="h-6 w-6 text-emerald-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-900 mb-1">Múltiples Oportunidades</h3>
+                    <p className="text-gray-600">Participa en PoCs y demuestra tu talento</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start space-x-4">
+                  <div className="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <LogIn className="h-6 w-6 text-emerald-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-900 mb-1">Gana desde LATAM</h3>
+                    <p className="text-gray-600">Monetiza tus habilidades sin salir de casa</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column - Form */}
+            <div>
+              <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
+                {/* Header */}
+                <div className="mb-8">
+                  <h2 className="text-3xl font-bold text-gray-900 mb-2">Iniciar Sesión</h2>
+                  <p className="text-gray-600">Usa tu correo electrónico para acceder</p>
+                </div>
+
+                {/* Error Message */}
+                {authError && (
+                  <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+                    <p className="text-red-800 text-sm font-medium">{authError}</p>
+                  </div>
+                )}
+
+                {/* Login Form */}
+                <form onSubmit={handleSubmit} className="space-y-5 mb-6">
+                  {/* Email */}
+                  <div>
+                    <label htmlFor="email" className="block text-sm font-semibold text-gray-700 mb-2">
+                      Correo Electrónico
+                    </label>
                     <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={formData.password}
+                      id="email"
+                      name="email"
+                      type="email"
+                      value={formData.email}
                       onChange={handleChange}
-                      placeholder="••••••••"
-                      className={`w-full px-4 py-2 border rounded-lg font-medium text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        errors.password ? 'border-red-500' : 'border-gray-300'
+                      placeholder="tu@email.com"
+                      className={`w-full px-4 py-3 border rounded-lg font-medium text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition ${
+                        errors.email ? 'border-red-500' : 'border-gray-300'
                       }`}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-600 hover:text-gray-900"
-                    >
-                      {showPassword ? 'Ocultar' : 'Mostrar'}
-                    </button>
+                    {errors.email && <p className="text-red-600 text-sm mt-1">{errors.email}</p>}
                   </div>
-                  {errors.password && <p className="text-red-600 text-sm mt-1">{errors.password}</p>}
-                </div>
 
-                {/* Remember Me & Forgot Password */}
-                <div className="flex items-center justify-between text-sm">
+                  {/* Password */}
+                  <div>
+                    <div className="flex justify-between items-center mb-2">
+                      <label htmlFor="password" className="block text-sm font-semibold text-gray-700">
+                        Contraseña
+                      </label>
+                      <Link to="/auth/forgot-password" className="text-sm text-emerald-600 hover:text-emerald-700 font-medium">
+                        ¿Olvidaste?
+                      </Link>
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={formData.password}
+                        onChange={handleChange}
+                        placeholder="••••••••"
+                        className={`w-full px-4 py-3 border rounded-lg font-medium text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition ${
+                          errors.password ? 'border-red-500' : 'border-gray-300'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-600 hover:text-gray-900 text-sm font-medium"
+                      >
+                        {showPassword ? 'Ocultar' : 'Mostrar'}
+                      </button>
+                    </div>
+                    {errors.password && <p className="text-red-600 text-sm mt-1">{errors.password}</p>}
+                  </div>
+
+                  {/* Remember Me */}
                   <label className="flex items-center">
-                    <input type="checkbox" className="w-4 h-4 rounded" />
-                    <span className="ml-2 text-gray-600">Recuérdame</span>
+                    <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-emerald-600" />
+                    <span className="ml-2 text-gray-700 font-medium">Recuérdame</span>
                   </label>
-                  <Link to="/auth/forgot-password" className="text-blue-600 hover:underline">
-                    ¿Olvidaste tu contraseña?
+
+                  {/* Submit Button */}
+                  <button
+                    type="submit"
+                    disabled={loading || authLoading}
+                    className="w-full px-4 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-lg font-semibold shadow-md shadow-emerald-500/30 disabled:opacity-50 disabled:cursor-not-allowed transition mt-6"
+                  >
+                    {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+                  </button>
+                </form>
+
+                {/* Divider */}
+                <div className="relative mb-6">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-gray-300"></div>
+                  </div>
+                  <div className="relative flex justify-center text-sm">
+                    <span className="px-2 bg-white text-gray-500 font-medium">O</span>
+                  </div>
+                </div>
+
+                {/* Social Login */}
+                <SocialLoginButtons showEmail={false} />
+
+                {/* Signup Link */}
+                <p className="text-center text-gray-700 font-medium mt-6">
+                  ¿No tienes cuenta?{' '}
+                  <Link to="/auth/signup" className="text-emerald-600 hover:text-emerald-700 font-semibold">
+                    Crear cuenta
                   </Link>
-                </div>
-
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={loading || authLoading}
-                  className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition mt-6"
-                >
-                  {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
-                </button>
-              </form>
-
-              {/* Divider */}
-              <div className="relative mb-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300"></div>
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-gray-500">O</span>
-                </div>
+                </p>
               </div>
-
-              {/* Social Login */}
-              <SocialLoginButtons showEmail={false} />
-
-              {/* Signup Link */}
-              <p className="text-center text-gray-600 text-sm mt-6">
-                ¿No tienes cuenta?{' '}
-                <Link to="/auth/signup" className="text-blue-600 hover:underline font-medium">
-                  Regístrate aquí
-                </Link>
-              </p>
             </div>
           </div>
-
-          {/* Footer */}
-          <p className="text-center text-blue-100 text-sm mt-8">
-            © 2025 Ziely Platform. Todos los derechos reservados.
-          </p>
         </div>
       </div>
-    </div>
+    </Layout>
   )
 }

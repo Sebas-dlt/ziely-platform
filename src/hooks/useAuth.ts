@@ -122,10 +122,14 @@ export function useAuth(): UseAuthReturn {
       setLoading(true)
       setError(null)
       try {
+        const redirectTo = `${window.location.origin}/auth/${provider}/callback`
+        console.log(`OAuth redirect configured for ${provider}:`, redirectTo)
+        
         const { error: oauthError } = await supabase.auth.signInWithOAuth({
           provider,
           options: {
-            redirectTo: `${window.location.origin}/auth/callback`,
+            redirectTo,
+            skipBrowserRedirect: false,
           },
         })
         if (oauthError) throw oauthError

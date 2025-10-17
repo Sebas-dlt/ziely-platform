@@ -1,44 +1,73 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useGithubAuth } from '@/hooks/useGithubAuth'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { useSupabase } from '@/lib/supabase/client'
 
 export default function GithubCallbackPage() {
   const navigate = useNavigate()
-  const { handleGithubCallback, error, loading } = useGithubAuth()
-  const [message, setMessage] = useState('Procesando autenticacion de GitHub...')
+  const location = useLocation()
+  const supabase = useSupabase()
+  const [message, setMessage] = useState('Procesando autenticación de GitHub...')
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const processCallback = async () => {
       try {
-        const user = await handleGithubCallback()
-        
-        if (user) {
-          setMessage('Autenticacion exitosa. Redirigiendo...')
+        // Espera un poco para que Supabase procese el hash automáticamente
+        await new Promise(resolve => setTimeout(resolve, 500))
+
+        // Obtén la sesión actual (Supabase debería haber procesado el token del hash)
+        const { data: { session }, error } = await supabase.auth.getSession()
+
+        if (error) {
+          console.error('Session error:', error)
+          throw error
+        }
+
+        if (session?.user) {
+          console.log('User authenticated:', session.user.email)
+          setMessage('¡Autenticación exitosa! Redirigiendo...')
+          setLoading(false)
+          
           setTimeout(() => {
-            navigate('/dashboard')
-          }, 1500)
-        } else if (error) {
-          setMessage(`Error: ${error}`)
-          setTimeout(() => {
-            navigate('/auth/login')
-          }, 3000)
+            navigate('/dashboard', { replace: true })
+          }, 1000)
+        } else {
+          console.log('No session found, hash location:', location.hash)
+          
+          // Si aún no hay sesión, espera un poco más
+          await new Promise(resolve => setTimeout(resolve, 1000))
+          const { data: { session: session2 } } = await supabase.auth.getSession()
+          
+          if (session2?.user) {
+            setMessage('¡Autenticación exitosa! Redirigiendo...')
+            setLoading(false)
+            
+            setTimeout(() => {
+              navigate('/dashboard', { replace: true })
+            }, 1000)
+          } else {
+            throw new Error('No se pudo obtener la sesión después del callback')
+          }
         }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Error desconocido'
+        console.error('GitHub callback error:', errorMessage)
         setMessage(`Error: ${errorMessage}`)
+        setLoading(false)
+        
         setTimeout(() => {
-          navigate('/auth/login')
+          navigate('/auth/login', { replace: true })
         }, 3000)
       }
     }
 
     processCallback()
-  }, [handleGithubCallback, error, navigate])
+  }, [supabase, navigate, location.hash])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-white to-emerald-50">
       <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full">
         <div className="text-center">
           {loading && (
@@ -48,18 +77,7 @@ export default function GithubCallbackPage() {
             </>
           )}
           
-          <p className="text-gray-600">{message}</p>
-
-          {error && (
-            <div className="mt-4">
-              <button
-                onClick={() => navigate('/auth/login')}
-                className="w-full px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 font-medium"
-              >
-                Volver al Login
-              </button>
-            </div>
-          )}
+          <p className="text-gray-600 font-medium">{message}</p>
         </div>
       </div>
     </div>
