@@ -19,11 +19,11 @@ import ZielyForGoodPage from './components/Philanthropy/ZielyForGoodPage';
 import PrivacyPolicy from './components/Legal/PrivacyPolicy';
 import TermsOfService from './components/Legal/TermsOfService';
 import GDPRCompliance from './components/Legal/GDPRCompliance';
-import Login from './components/Auth/Login';
 import About from './components/Pages/About';
 import HelpCenter from './components/Pages/HelpCenter';
 import Contact from './components/Pages/Contact';
 import LoginPage from './app/auth/login/page';
+import SignupPage from './app/auth/signup/page';
 
 function App() {
   // En una implementación real, obtendrías el usuario del estado de autenticación
@@ -58,7 +58,10 @@ function App() {
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfService />} />
             <Route path="/gdpr" element={<GDPRCompliance />} />
-            <Route path="/login" element={<Login />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/auth/login" element={<LoginPage />} />
+            <Route path="/auth/signup" element={<SignupPage />} />
+            <Route path="/signup" element={<SignupPage />} />
             <Route path="/about" element={<About />} />
             <Route path="/help" element={<HelpCenter />} />
             <Route path="/contact" element={<Contact />} />
