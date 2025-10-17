@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react';
 import Logo from '../Logo/Logo';
 import Button from '../UI/Button';
+import { AuthenticationTestComponent } from '../Test/AuthenticationTestComponent'
+
+export function TestPage() {
+  return <AuthenticationTestComponent />
+}
 
 const Login: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
